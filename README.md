@@ -20,7 +20,7 @@ python xopp-image-extractor.py "my notes.xopp" "saved images"
 ```
 
 ## Output format
-`image_001.png`, `image_001.jpg`, ...
+Numbering continues across formats. For example, a PNG followed by a JPEG and a GIF produces `image_001.png`, `image_002.jpg` and `image_003.gif`.
 
 Choose an empty directory for a new extraction. If an output name already exists, the script stops and removes files it created during that run. Existing files are preserved.
 
