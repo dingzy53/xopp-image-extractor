@@ -55,6 +55,23 @@ class Extractor(unittest.TestCase):
                     "image_003.gif": GIF, "image_004.png": PNG,
                 })
 
+    def test_bad_notebook_reports_failure_without_creating_outputs(self):
+        compressed = gzip.compress(notebook(PNG))
+        cases = [b"<xournal>", compressed[:-5], compressed[:-8] + b"\x00" * 8,
+                 b'<?xml version="1.0" encoding="wrong-encoding"?><xournal/>', None]
+        for i, body in enumerate(cases):
+            with self.subTest(i=i):
+                if body:
+                    self.source.write_bytes(body)
+                else:
+                    self.source.unlink()
+                dest = self.out / str(i)
+                result = self.cli(self.source, dest)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertTrue(result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertFalse(dest.exists())
+
     def test_plain_and_gzipped_xml_use_the_declared_encoding(self):
         body = ('<?xml version="1.0" encoding="UTF-16"?>' + notebook(PNG).decode("ascii")).encode("utf-16")
         for compressed in (False, True):

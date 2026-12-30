@@ -3,12 +3,10 @@ import gzip
 import os
 import sys
 import xml.etree.ElementTree as ET
+import zlib
 
 
 def extract_images_from_xopp(xopp_file, output_dir):
-    # Create the output directory if it doesn't exist
-    os.makedirs(output_dir, exist_ok=True)
-
     # Detect compression before parsing. Let the XML parser handle the declared encoding.
     with open(xopp_file, "rb") as source:
         if source.peek(2).startswith(b"\x1f\x8b"):
@@ -17,6 +15,7 @@ def extract_images_from_xopp(xopp_file, output_dir):
         else:
             tree = ET.parse(source)
 
+    os.makedirs(output_dir, exist_ok=True)
     created = []
     try:
         for filename, img_bytes in iter_images(tree.getroot()):
@@ -64,4 +63,7 @@ if __name__ == "__main__":
     if len(sys.argv) != 3:
         print(f"Usage: python {os.path.basename(sys.argv[0])} INPUT.xopp OUTPUT_DIR", file=sys.stderr)
         sys.exit(2)
-    extract_images_from_xopp(sys.argv[1], sys.argv[2])
+    try:
+        extract_images_from_xopp(sys.argv[1], sys.argv[2])
+    except (OSError, EOFError, zlib.error, ET.ParseError, LookupError, ValueError) as exc:
+        sys.exit(f"Extraction failed: {exc}")
