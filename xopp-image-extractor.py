@@ -46,8 +46,14 @@ def extract_images_from_xopp(xopp_file, output_dir):
 
 
 def iter_images(stream):
+    events = ET.iterparse(stream, events=("start", "end"))
+    _, root = next(events)
+    if root.tag != "xournal":
+        raise ValueError("expected an Xournal++ notebook with a <xournal> root")
     index = 0
-    for _, tag in ET.iterparse(stream):
+    for event, tag in events:
+        if event == "start":
+            continue
         if tag.tag != "image":
             tag.clear()
             continue

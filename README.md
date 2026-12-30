@@ -1,6 +1,6 @@
 # xopp-image-extractor
 
-A lightweight Python script to parse Xournal++ (`.xopp`) files and extract all embedded images (PNG, JPG, GIF) into a specified directory. 
+A lightweight Python script to extract embedded `<image>` elements (PNG, JPG, GIF) from [Xournal++ notebooks](https://github.com/xournalpp/xournalpp#file-format) into a specified directory. It expects a `<xournal>` root and skips the document preview and linked backgrounds.
 
 ## Features
 * Extracts images in order of appearance.
@@ -9,7 +9,7 @@ A lightweight Python script to parse Xournal++ (`.xopp`) files and extract all e
 * Supports both gzipped and uncompressed `.xopp` files.
 
 ## Prerequisites
-* Python 3.x
+* A supported Python 3 release. Tested with Python 3.12 and 3.14.
 
 ## Usage
 
@@ -23,3 +23,7 @@ python xopp-image-extractor.py "my notes.xopp" "saved images"
 `image_001.png`, `image_001.jpg`, ...
 
 Choose an empty directory for a new extraction. If an output name already exists, the script stops and removes files it created during that run. Existing files are preserved.
+
+## Tests
+
+Run `python -m unittest -v` from the repository. The tests use synthetic notebooks in temporary folders.

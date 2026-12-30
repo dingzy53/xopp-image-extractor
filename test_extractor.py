@@ -112,6 +112,19 @@ print(tracemalloc.get_traced_memory()[1])
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual((dest / "image_001.png").read_bytes(), PNG)
 
+    def test_foreign_xml_cannot_export_images(self):
+        self.source.write_bytes(notebook(PNG).replace(b"xournal", b"unrelated"))
+        result = self.cli(self.source, self.out)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.out.exists())
+
+    def test_preview_alone_counts_as_zero_images(self):
+        self.source.write_bytes(b"<xournal><preview>" + base64.b64encode(PNG) + b"</preview></xournal>")
+        result = self.cli(self.source, self.out)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("0 image", result.stdout)
+        self.assertEqual(list(self.out.iterdir()), [])
+
     def test_bad_image_never_becomes_a_fake_png(self):
         cases = (b"", b" \n", b"!!!!!", b"not-base64", b"?" + base64.b64encode(PNG),
                  base64.b64encode(b"plain text"), base64.b64encode(b"GIF8"))
