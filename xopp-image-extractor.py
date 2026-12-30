@@ -63,8 +63,6 @@ def iter_images(root):
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
-        print(
-            "Usage: python extract_xopp_images.py <path_to_xopp_file> <output_directory>"
-        )
-    else:
-        extract_images_from_xopp(sys.argv[1], sys.argv[2])
+        print(f"Usage: python {os.path.basename(sys.argv[0])} INPUT.xopp OUTPUT_DIR", file=sys.stderr)
+        sys.exit(2)
+    extract_images_from_xopp(sys.argv[1], sys.argv[2])

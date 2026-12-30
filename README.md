@@ -16,7 +16,7 @@ A lightweight Python script to parse Xournal++ (`.xopp`) files and extract all e
 Run the script from your terminal with the input file and output directory as arguments:
 
 ```bash
-python test.py <path_to_xopp_file> <output_directory>
+python xopp-image-extractor.py "my notes.xopp" "saved images"
 ```
 
 ## Output format

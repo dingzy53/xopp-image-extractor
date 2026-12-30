@@ -37,6 +37,11 @@ class Extractor(unittest.TestCase):
         return subprocess.run([sys.executable, "-I", str(SCRIPT), *args], cwd=self.root,
                               capture_output=True, text=True, timeout=10)
 
+    def test_usage_names_the_script_and_returns_failure(self):
+        result = self.cli()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(SCRIPT.name, result.stderr)
+
     def test_both_input_formats_preserve_order_and_bytes(self):
         for compressed in (False, True):
             with self.subTest(compressed=compressed):
