@@ -17,7 +17,28 @@ def extract_images_from_xopp(xopp_file, output_dir):
         with open(xopp_file, "rt", encoding="utf-8") as f:
             tree = ET.parse(f)
 
-    root = tree.getroot()
+    created = []
+    try:
+        for filename, img_bytes in iter_images(tree.getroot()):
+            filepath = os.path.join(output_dir, filename)
+            # Exclusive creation protects existing files, including links to the input.
+            with open(filepath, "xb") as out_f:
+                created.append((filepath, os.fstat(out_f.fileno())))
+                out_f.write(img_bytes)
+    except BaseException:
+        # Do not leave a partial extraction or remove a replacement made by another process.
+        for filepath, original in created:
+            try:
+                if os.path.samestat(original, os.lstat(filepath)):
+                    os.remove(filepath)
+            except FileNotFoundError:
+                pass
+        raise
+
+    print(f"Success! Extracted {len(created)} image(s) to the '{output_dir}' directory.")
+
+
+def iter_images(root):
     image_count = 1
 
     # Iterate through the document to find all image tags in order
@@ -36,16 +57,8 @@ def extract_images_from_xopp(xopp_file, output_dir):
 
             # Format filename as image_001.png, image_002.jpg, ...
             filename = f"image_{image_count:03d}{ext}"
-            filepath = os.path.join(output_dir, filename)
-
-            with open(filepath, "wb") as out_f:
-                out_f.write(img_bytes)
-
+            yield filename, img_bytes
             image_count += 1
-
-    print(
-        f"Success! Extracted {image_count - 1} image(s) to the '{output_dir}' directory."
-    )
 
 
 if __name__ == "__main__":

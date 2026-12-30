@@ -1,0 +1,92 @@
+"""Offline tests with tiny synthetic notebooks."""
+import base64
+import gzip
+import runpy
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+
+SCRIPT = Path(__file__).with_name("xopp-image-extractor.py")
+extract = runpy.run_path(str(SCRIPT))["extract_images_from_xopp"]
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+)
+GIF = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==")
+JPEG = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9"
+
+
+def notebook(*images):
+    body = b"".join(b"<image>" + base64.encodebytes(data) + b"</image>" for data in images)
+    return b"<xournal><page><layer>" + body + b"</layer></page></xournal>"
+
+
+class Extractor(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.source = self.root / "my notes.xopp"
+        self.out = self.root / "saved images"
+        self.source.write_bytes(notebook(PNG, GIF))
+
+    def cli(self, *args):
+        return subprocess.run([sys.executable, "-I", str(SCRIPT), *args], cwd=self.root,
+                              capture_output=True, text=True, timeout=10)
+
+    def test_both_input_formats_preserve_order_and_bytes(self):
+        for compressed in (False, True):
+            with self.subTest(compressed=compressed):
+                body = notebook(PNG, JPEG, GIF, PNG)
+                self.source.write_bytes(gzip.compress(body) if compressed else body)
+                dest = self.out / str(compressed)
+                result = self.cli(self.source, dest)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual({p.name: p.read_bytes() for p in dest.iterdir()}, {
+                    "image_001.png": PNG, "image_002.jpg": JPEG,
+                    "image_003.gif": GIF, "image_004.png": PNG,
+                })
+
+    def test_late_collision_leaves_the_whole_directory_untouched(self):
+        self.out.mkdir()
+        old = self.out / "image_002.gif"
+        old.write_bytes(b"keep")
+        with self.assertRaises(FileExistsError):
+            extract(self.source, self.out)
+        self.assertEqual(old.read_bytes(), b"keep")
+        self.assertEqual(list(self.out.iterdir()), [old])
+
+    def test_failed_second_write_removes_only_new_outputs(self):
+        self.out.mkdir()
+        other = self.out / "unrelated"
+        other.write_bytes(b"keep")
+        failed = self.out / "image_002.gif"
+        original_open = open
+
+        def fail_second(path, mode="r", *args, **kwargs):
+            if Path(path) == failed and mode in ("wb", "xb"):
+                raise OSError("disk full")
+            return original_open(path, mode, *args, **kwargs)
+
+        with patch("builtins.open", fail_second), self.assertRaises(OSError):
+            extract(self.source, self.out)
+        self.assertEqual(list(self.out.iterdir()), [other])
+        self.assertEqual(other.read_bytes(), b"keep")
+
+    def test_output_link_does_not_overwrite_the_notebook(self):
+        self.out.mkdir()
+        try:
+            (self.out / "image_001.png").symlink_to(self.source)
+        except OSError as exc:
+            self.skipTest(str(exc))
+        original = self.source.read_bytes()
+        with self.assertRaises(FileExistsError):
+            extract(self.source, self.out)
+        self.assertEqual(self.source.read_bytes(), original)
+
+
+if __name__ == "__main__":
+    unittest.main()

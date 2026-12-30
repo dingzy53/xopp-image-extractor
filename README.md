@@ -21,3 +21,5 @@ python test.py <path_to_xopp_file> <output_directory>
 
 ## Output format
 `image_001.png`, `image_001.jpg`, ...
+
+Choose an empty directory for a new extraction. If an output name already exists, the script stops and removes files it created during that run. Existing files are preserved.
