@@ -55,6 +55,18 @@ class Extractor(unittest.TestCase):
                     "image_003.gif": GIF, "image_004.png": PNG,
                 })
 
+    def test_bad_image_never_becomes_a_fake_png(self):
+        cases = (b"", b" \n", b"!!!!!", b"not-base64", b"?" + base64.b64encode(PNG),
+                 base64.b64encode(b"plain text"), base64.b64encode(b"GIF8"))
+        for i, content in enumerate(cases):
+            with self.subTest(content=content[:12]):
+                self.source.write_bytes(notebook(PNG, b"").replace(b"<image></image>",
+                                                                   b"<image>" + content + b"</image>"))
+                dest = self.out / str(i)
+                with self.assertRaisesRegex(ValueError, "image 2"):
+                    extract(self.source, dest)
+                self.assertEqual(list(dest.glob("*")), [])
+
     def test_late_collision_leaves_the_whole_directory_untouched(self):
         self.out.mkdir()
         old = self.out / "image_002.gif"

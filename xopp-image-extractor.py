@@ -39,26 +39,25 @@ def extract_images_from_xopp(xopp_file, output_dir):
 
 
 def iter_images(root):
-    image_count = 1
+    for index, tag in enumerate(root.iter("image"), 1):
+        # Xournal++ can wrap base64 across lines. Only whitespace may be ignored.
+        text = "".join((tag.text or "").split())
+        if not text or len(tag):
+            raise ValueError(f"image {index}: expected embedded base64 data")
+        try:
+            data = base64.b64decode(text, validate=True)
+        except ValueError as exc:
+            raise ValueError(f"image {index}: invalid base64 data") from exc
 
-    # Iterate through the document to find all image tags in order
-    for img_tag in root.iter("image"):
-        b64_data = img_tag.text
-        if b64_data:
-            # Decode the base64 string back into binary image data
-            img_bytes = base64.b64decode(b64_data.strip())
-
-            # Detect the image format using magic bytes (Xournal++ usually uses PNG)
+        if data.startswith(b"\x89PNG\r\n\x1a\n"):
             ext = ".png"
-            if img_bytes.startswith(b"\xff\xd8\xff"):
-                ext = ".jpg"
-            elif img_bytes.startswith(b"GIF8"):
-                ext = ".gif"
-
-            # Format filename as image_001.png, image_002.jpg, ...
-            filename = f"image_{image_count:03d}{ext}"
-            yield filename, img_bytes
-            image_count += 1
+        elif data.startswith(b"\xff\xd8\xff"):
+            ext = ".jpg"
+        elif data.startswith((b"GIF87a", b"GIF89a")):
+            ext = ".gif"
+        else:
+            raise ValueError(f"image {index}: expected a PNG, JPEG or GIF signature")
+        yield f"image_{index:03d}{ext}", data
 
 
 if __name__ == "__main__":

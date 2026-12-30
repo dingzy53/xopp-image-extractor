@@ -4,7 +4,7 @@ A lightweight Python script to parse Xournal++ (`.xopp`) files and extract all e
 
 ## Features
 * Extracts images in order of appearance.
-* Automatically detects the image format (PNG, JPG, GIF).
+* Detects PNG, JPEG and GIF by file signature and preserves the embedded bytes. The script stops on empty data, invalid base64 or an unknown signature. It does not decode or repair image pixels.
 * Requires **no external dependencies** (uses standard Python libraries).
 * Supports both gzipped and uncompressed `.xopp` files.
 
