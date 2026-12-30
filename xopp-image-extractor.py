@@ -1,4 +1,5 @@
 import base64
+from contextlib import contextmanager
 import gzip
 import os
 import sys
@@ -6,24 +7,31 @@ import xml.etree.ElementTree as ET
 import zlib
 
 
-def extract_images_from_xopp(xopp_file, output_dir):
+@contextmanager
+def notebook_xml(xopp_file):
     # Detect compression before parsing. Let the XML parser handle the declared encoding.
     with open(xopp_file, "rb") as source:
         if source.peek(2).startswith(b"\x1f\x8b"):
             with gzip.GzipFile(fileobj=source, mode="rb") as stream:
-                tree = ET.parse(stream)
+                yield stream
         else:
-            tree = ET.parse(source)
+            yield source
 
-    os.makedirs(output_dir, exist_ok=True)
+
+def extract_images_from_xopp(xopp_file, output_dir):
     created = []
     try:
-        for filename, img_bytes in iter_images(tree.getroot()):
-            filepath = os.path.join(output_dir, filename)
-            # Exclusive creation protects existing files, including links to the input.
-            with open(filepath, "xb") as out_f:
-                created.append((filepath, os.fstat(out_f.fileno())))
-                out_f.write(img_bytes)
+        with notebook_xml(xopp_file) as stream:
+            for filename, img_bytes in iter_images(stream):
+                if not created:
+                    os.makedirs(output_dir, exist_ok=True)
+                filepath = os.path.join(output_dir, filename)
+                # Exclusive creation protects existing files, including links to the input.
+                with open(filepath, "xb") as out_f:
+                    created.append((filepath, os.fstat(out_f.fileno())))
+                    out_f.write(img_bytes)
+        if not created:
+            os.makedirs(output_dir, exist_ok=True)
     except BaseException:
         # Do not leave a partial extraction or remove a replacement made by another process.
         for filepath, original in created:
@@ -37,12 +45,18 @@ def extract_images_from_xopp(xopp_file, output_dir):
     print(f"Success! Extracted {len(created)} image(s) to the '{output_dir}' directory.")
 
 
-def iter_images(root):
-    for index, tag in enumerate(root.iter("image"), 1):
+def iter_images(stream):
+    index = 0
+    for _, tag in ET.iterparse(stream):
+        if tag.tag != "image":
+            tag.clear()
+            continue
+        index += 1
         # Xournal++ can wrap base64 across lines. Only whitespace may be ignored.
         text = "".join((tag.text or "").split())
         if not text or len(tag):
             raise ValueError(f"image {index}: expected embedded base64 data")
+        tag.clear()
         try:
             data = base64.b64decode(text, validate=True)
         except ValueError as exc:

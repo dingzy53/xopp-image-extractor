@@ -55,6 +55,36 @@ class Extractor(unittest.TestCase):
                     "image_003.gif": GIF, "image_004.png": PNG,
                 })
 
+    def test_previous_pages_are_released_during_extraction(self):
+        # Keep the memory measurement separate from the test runner and the fixture.
+        page = b"<page><layer><stroke>" + b"10.00 20.00 " * 1000 + b"</stroke></layer></page>"
+        with gzip.open(self.source, "wb") as stream:
+            stream.write(b"<xournal>")
+            for _ in range(400):
+                stream.write(page)
+            stream.write(notebook(PNG).split(b"<xournal>")[1])
+        probe = """
+import runpy, sys, tracemalloc
+extract = runpy.run_path(sys.argv[1])["extract_images_from_xopp"]
+tracemalloc.start()
+extract(sys.argv[2], sys.argv[3])
+print(tracemalloc.get_traced_memory()[1])
+"""
+        result = subprocess.run([sys.executable, "-I", "-c", probe, SCRIPT, self.source, self.out],
+                                check=True, capture_output=True, text=True, timeout=10)
+        self.assertLess(int(result.stdout.splitlines()[-1]), len(page) * 200)
+        self.assertEqual((self.out / "image_001.png").read_bytes(), PNG)
+
+    def test_corrupt_tail_rolls_back_the_first_page(self):
+        body = notebook(PNG).replace(b"</xournal>", b" " * 70000 + b"</xournal>")
+        for i, broken in enumerate((body[:-5], gzip.compress(body)[:-3])):
+            with self.subTest(i=i):
+                self.source.write_bytes(broken)
+                dest = self.out / str(i)
+                result = self.cli(self.source, dest)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(list(dest.glob("*")), [])
+
     def test_bad_notebook_reports_failure_without_creating_outputs(self):
         compressed = gzip.compress(notebook(PNG))
         cases = [b"<xournal>", compressed[:-5], compressed[:-8] + b"\x00" * 8,
