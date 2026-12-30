@@ -42,6 +42,19 @@ class Extractor(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(SCRIPT.name, result.stderr)
 
+    def test_non_ascii_destination_on_a_legacy_output_stream(self):
+        dest = self.out / "笔记"
+        probe = """
+import runpy, sys
+sys.stdout.reconfigure(encoding="cp1252")
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+        result = subprocess.run([sys.executable, "-I", "-c", probe, SCRIPT, self.source, dest],
+                                capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((dest / "image_001.png").read_bytes(), PNG)
+
     def test_both_input_formats_preserve_order_and_bytes(self):
         for compressed in (False, True):
             with self.subTest(compressed=compressed):

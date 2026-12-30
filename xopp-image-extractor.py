@@ -80,6 +80,8 @@ def iter_images(stream):
 
 
 if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
     if len(sys.argv) != 3:
         print(f"Usage: python {os.path.basename(sys.argv[0])} INPUT.xopp OUTPUT_DIR", file=sys.stderr)
         sys.exit(2)
