@@ -9,13 +9,13 @@ def extract_images_from_xopp(xopp_file, output_dir):
     # Create the output directory if it doesn't exist
     os.makedirs(output_dir, exist_ok=True)
 
-    # .xopp files are usually gzipped. Fallback to standard reading if not.
-    try:
-        with gzip.open(xopp_file, "rt", encoding="utf-8") as f:
-            tree = ET.parse(f)
-    except gzip.BadGzipFile:
-        with open(xopp_file, "rt", encoding="utf-8") as f:
-            tree = ET.parse(f)
+    # Detect compression before parsing. Let the XML parser handle the declared encoding.
+    with open(xopp_file, "rb") as source:
+        if source.peek(2).startswith(b"\x1f\x8b"):
+            with gzip.GzipFile(fileobj=source, mode="rb") as stream:
+                tree = ET.parse(stream)
+        else:
+            tree = ET.parse(source)
 
     created = []
     try:

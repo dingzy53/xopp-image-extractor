@@ -55,6 +55,16 @@ class Extractor(unittest.TestCase):
                     "image_003.gif": GIF, "image_004.png": PNG,
                 })
 
+    def test_plain_and_gzipped_xml_use_the_declared_encoding(self):
+        body = ('<?xml version="1.0" encoding="UTF-16"?>' + notebook(PNG).decode("ascii")).encode("utf-16")
+        for compressed in (False, True):
+            with self.subTest(compressed=compressed):
+                self.source.write_bytes(gzip.compress(body) if compressed else body)
+                dest = self.out / str(compressed)
+                result = self.cli(self.source, dest)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((dest / "image_001.png").read_bytes(), PNG)
+
     def test_bad_image_never_becomes_a_fake_png(self):
         cases = (b"", b" \n", b"!!!!!", b"not-base64", b"?" + base64.b64encode(PNG),
                  base64.b64encode(b"plain text"), base64.b64encode(b"GIF8"))
